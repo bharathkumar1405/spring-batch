@@ -1,0 +1,503 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<groupId>com.iqvia</groupId>
+	<artifactId>import-tool</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+	<parent>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-parent</artifactId>
+		<version>3.3.3</version>
+		<relativePath /> <!-- lookup parent from repository -->
+	</parent>
+	<properties>
+		<java.version>17</java.version>
+		<java.image.type>jdk</java.image.type>
+		<dist.dir>${basedir}/dist</dist.dir>
+		<ui.app.version>0.0.2-SNAPSHOT</ui.app.version>
+
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+		<!-- Dependencies versions -->
+		<jasypt-spring-boot-starter.version>3.0.5</jasypt-spring-boot-starter.version>
+		<mockito-inline.version>5.2.0</mockito-inline.version>
+
+		<!-- Test dependencies versions -->
+		<jacoco.version>0.8.10</jacoco.version>
+
+		<!-- Plugin versions -->
+		<sonar.maven.plugin.version>3.9.1.2184</sonar.maven.plugin.version>
+		<git-commit-id-maven-plugin.version>5.0.0</git-commit-id-maven-plugin.version>
+		<maven-clean-plugin.version>3.2.0</maven-clean-plugin.version>
+		<jasypt-maven-plugin.version>3.0.4</jasypt-maven-plugin.version>
+		<maven-surefire-plugin.version>3.0.0-M7</maven-surefire-plugin.version>
+		<maven-site-plugin.version>4.0.0-M2</maven-site-plugin.version>
+
+		<!-- Non GitLab properties -->
+		<spring.logback.config>logback-spring.xml</spring.logback.config>
+
+		<!--suppress UnresolvedMavenProperty-->
+		<cors.allowed.origin>${CORS_ALLOWED_ORIGIN}</cors.allowed.origin>
+		<!--suppress UnresolvedMavenProperty-->
+		<cors.allowed.method>${CORS_ALLOWED_METHOD}</cors.allowed.method>
+		<!--suppress UnresolvedMavenProperty-->
+		<cors.allowed.header>${CORS_ALLOWED_HEADER}</cors.allowed.header>
+		<!--suppress UnresolvedMavenProperty-->
+		<cors.url.source>${CORS_URL_SOURCE}</cors.url.source>
+
+		<!--suppress UnresolvedMavenProperty -->
+		<database.url>${DATASOURCE_URL}</database.url>
+		<!--suppress UnresolvedMavenProperty -->
+		<database.password>${DATASOURCE_PASSWORD}</database.password>
+		<!--suppress UnresolvedMavenProperty -->
+		<database.username>${DATASOURCE_USERNAME}</database.username>
+
+
+		<!--suppress UnresolvedMavenProperty -->
+		<jasypt.encryptor.password>${ENCRYPTION_PASSWORD}</jasypt.encryptor.password>
+
+		<!-- SonarQube variables-->
+		<sonar.projectKey>${project.groupId}.${project.artifactId}</sonar.projectKey>
+		<sonar.java.coveragePlugin>jacoco</sonar.java.coveragePlugin>
+		<sonar.dynamicAnalysis>reuseReports</sonar.dynamicAnalysis>
+		<sonar.coverage.jacoco.xmlReportPaths>target/site/jacoco/jacoco.xml
+		</sonar.coverage.jacoco.xmlReportPaths>
+		<sonar.junit.reportPaths>target</sonar.junit.reportPaths>
+		<sonar.java.coveragePlugin>jacoco</sonar.java.coveragePlugin>
+		<sonar.junit.reportsPath>${project.basedir}/../target/</sonar.junit.reportsPath>
+		<sonar.jacoco.reportPath>${project.basedir}/../target/jacoco.exec</sonar.jacoco.reportPath>
+		<sonar.tests>${project.basedir}/src/test/</sonar.tests>
+		<sonar.language>java</sonar.language>
+		<sonar.coverage.exclusions>
+			**/cmp/config/**,**/cmp/dto/*,**/cmp/dto/**,**/cmp/entity/*,**/cmp/constants/*,
+			**/cmp/mapper/**
+		</sonar.coverage.exclusions>
+
+
+
+	</properties>
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.springframework.cloud</groupId>
+				<artifactId>spring-cloud-dependencies</artifactId>
+				<version>2023.0.2</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+	<dependencies>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-batch</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-jpa</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-web</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-tracing-bridge-brave</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>jakarta.ws.rs</groupId>
+			<artifactId>jakarta.ws.rs-api</artifactId>
+			<version>3.1.0</version>
+		</dependency>
+		<dependency>
+		    <groupId>org.springdoc</groupId>
+		    <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+		    <version>2.5.0</version>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.cloud</groupId>
+			<artifactId>spring-cloud-starter-openfeign</artifactId>
+		</dependency>
+		<!-- Only for development-->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-devtools</artifactId>
+			<scope>runtime</scope>
+			<optional>true</optional>
+		</dependency>
+		<dependency>
+			<groupId>com.h2database</groupId>
+			<artifactId>h2</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.oracle.database.jdbc</groupId>
+			<artifactId>ojdbc10</artifactId>
+			<version>19.12.0.0</version>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.commons</groupId>
+			<artifactId>commons-lang3</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!-- https://mvnrepository.com/artifact/org.mockito/mockito-core -->
+		<dependency>
+			<groupId>org.mockito</groupId>
+			<artifactId>mockito-core</artifactId>
+			<version>5.2.0</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- https://mvnrepository.com/artifact/org.mockito/mockito-inline -->
+		<dependency>
+			<groupId>org.mockito</groupId>
+			<artifactId>mockito-inline</artifactId>
+			<version>5.2.0</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.batch</groupId>
+			<artifactId>spring-batch-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-configuration-processor</artifactId>
+			<optional>true</optional>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-log4j2</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.commons</groupId>
+			<artifactId>commons-csv</artifactId>
+			<version>1.10.0</version>
+		</dependency>
+		<dependency>
+			<groupId>com.fasterxml.jackson.core</groupId>
+			<artifactId>jackson-databind</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.projectlombok</groupId>
+			<artifactId>lombok</artifactId>
+			<scope>provided</scope>
+			<optional>true</optional>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-jdbc</artifactId>
+		</dependency>
+		<dependency>
+		    <groupId>org.json</groupId>
+		    <artifactId>json</artifactId>
+		    <version>20240303</version>
+		</dependency>
+		<dependency>
+			<groupId>com.github.ulisesbocchio</groupId>
+			<artifactId>jasypt-spring-boot-starter</artifactId>
+			<version>${jasypt-spring-boot-starter.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-cache</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.jayway.jsonpath</groupId>
+			<artifactId>json-path</artifactId>
+			<version>2.9.0</version>
+		</dependency>
+
+	</dependencies>
+
+	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+				<filtering>true</filtering>
+			</resource>
+
+			<resource>
+				<directory>winsw</directory>
+				<includes>
+					<include>winsw.xml</include>
+				</includes>
+				<targetPath>${dist.dir}/bin</targetPath>
+				<filtering>true</filtering>
+			</resource>
+		</resources>
+
+		<plugins>
+			<plugin>
+				<groupId>org.springframework.boot</groupId>
+				<artifactId>spring-boot-maven-plugin</artifactId>
+				<configuration>
+					<excludes>
+						<exclude>
+							<groupId>org.projectlombok</groupId>
+							<artifactId>lombok</artifactId>
+						</exclude>
+					</excludes>
+				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>build-info</goal>
+						</goals>
+						<configuration>
+							<additionalProperties>
+								<encoding.source>UTF-8</encoding.source>
+								<encoding.reporting>UTF-8</encoding.reporting>
+								<!--<java.source>${maven.compiler.source}</java.source>
+								<java.target>${maven.compiler.target}</java.target>-->
+							</additionalProperties>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+
+			<plugin>
+				<groupId>io.github.git-commit-id</groupId>
+				<artifactId>git-commit-id-maven-plugin</artifactId>
+				<version>${git-commit-id-maven-plugin.version}</version>
+				<executions>
+					<execution>
+						<id>get-the-git-infos</id>
+						<goals>
+							<goal>revision</goal>
+						</goals>
+						<phase>initialize</phase>
+					</execution>
+				</executions>
+				<configuration>
+					<generateGitPropertiesFile>true</generateGitPropertiesFile>
+					<generateGitPropertiesFilename>${project.build.outputDirectory}/git.properties
+					</generateGitPropertiesFilename>
+					<includeOnlyProperties>
+						<includeOnlyProperty>^git.build.(time|version)$</includeOnlyProperty>
+						<includeOnlyProperty>^git.commit.id.(abbrev|full)$</includeOnlyProperty>
+					</includeOnlyProperties>
+					<commitIdGenerationMode>full</commitIdGenerationMode>
+				</configuration>
+			</plugin>
+			<plugin>
+				<artifactId>maven-clean-plugin</artifactId>
+				<version>${maven-clean-plugin.version}</version>
+				<configuration>
+					<filesets>
+						<fileset>
+							<directory>${dist.dir}</directory>
+							<includes>
+								<include>**/*</include>
+							</includes>
+							<followSymlinks>false</followSymlinks>
+						</fileset>
+						<fileset>
+							<directory>${project.basedir}/logs</directory>
+							<includes>
+								<include>**/*</include>
+							</includes>
+							<followSymlinks>false</followSymlinks>
+						</fileset>
+						<fileset>
+							<directory>${project.basedir}/src/main/resources/static</directory>
+							<includes>
+								<include>**/*</include>
+							</includes>
+							<followSymlinks>false</followSymlinks>
+						</fileset>
+					</filesets>
+				</configuration>
+			</plugin>
+			<plugin>
+			<groupId>org.apache.maven.plugins</groupId>
+			<artifactId>maven-jar-plugin</artifactId>
+			<configuration>
+				<outputDirectory>${dist.dir}/bin</outputDirectory>
+				<archive>
+					<manifest>
+						<addClasspath>true</addClasspath>
+						<classpathPrefix>..\lib\</classpathPrefix>
+						<mainClass>
+							com.iqvia.cmp.importtool.ElvisImportToolApplication
+						</mainClass>
+					</manifest>
+				</archive>
+			</configuration>
+		</plugin>
+		<plugin>
+			<groupId>org.apache.maven.plugins</groupId>
+			<artifactId>maven-dependency-plugin</artifactId>
+			<executions>
+				<execution>
+					<id>copy-dependencies</id>
+					<phase>prepare-package</phase>
+					<goals>
+						<goal>copy-dependencies</goal>
+					</goals>
+					<configuration>
+						<outputDirectory>${dist.dir}/lib</outputDirectory>
+						<overWriteReleases>false</overWriteReleases>
+						<overWriteSnapshots>false</overWriteSnapshots>
+						<overWriteIfNewer>true</overWriteIfNewer>
+					</configuration>
+				</execution>
+			</executions>
+		</plugin>
+		<plugin>
+			<groupId>org.apache.maven.plugins</groupId>
+			<artifactId>maven-resources-plugin</artifactId>
+			<configuration>
+				<nonFilteredFileExtensions>
+					<nonFilteredFileExtension>ttf</nonFilteredFileExtension>
+					<nonFilteredFileExtension>woff</nonFilteredFileExtension>
+					<nonFilteredFileExtension>woff2</nonFilteredFileExtension>
+					<nonFilteredFileExtension>js</nonFilteredFileExtension>
+					<nonFilteredFileExtension>ico</nonFilteredFileExtension>
+					<nonFilteredFileExtension>png</nonFilteredFileExtension>
+					<nonFilteredFileExtension>css</nonFilteredFileExtension>
+					<nonFilteredFileExtension>map</nonFilteredFileExtension>
+				</nonFilteredFileExtensions>
+			</configuration>
+			<executions>
+				<execution>
+					<id>copy-resources</id>
+					<phase>package</phase>
+					<goals>
+						<goal>copy-resources</goal>
+					</goals>
+					<configuration>
+						<outputDirectory>${dist.dir}/bin</outputDirectory>
+						<resources>
+							<resource>
+								<directory>src/main/resources</directory>
+								<filtering>true</filtering>
+								<includes>
+									<include>application.yml</include>
+									<include>logback-spring.xml</include>
+								</includes>
+							</resource>
+							<resource>
+								<directory>winsw</directory>
+								<includes>
+									<include>winsw.xml</include>
+								</includes>
+							</resource>
+						</resources>
+					</configuration>
+				</execution>
+			</executions>
+		</plugin>
+		<plugin>
+			<groupId>org.sonarsource.scanner.maven</groupId>
+			<artifactId>sonar-maven-plugin</artifactId>
+			<version>${sonar.maven.plugin.version}</version>
+		</plugin>
+		<plugin>
+			<groupId>org.apache.maven.plugins</groupId>
+			<artifactId>maven-surefire-plugin</artifactId>
+			<version>${maven-surefire-plugin.version}</version>
+		</plugin>
+		<plugin>
+			<groupId>org.apache.maven.plugins</groupId>
+			<artifactId>maven-surefire-report-plugin</artifactId>
+			<version>${maven-surefire-plugin.version}</version>
+			<configuration>
+				<outputName>ecm-gateway-surefire-report</outputName>
+			</configuration>
+		</plugin>
+		<plugin>
+			<groupId>org.jacoco</groupId>
+			<artifactId>jacoco-maven-plugin</artifactId>
+			<version>${jacoco.version}</version>
+			<executions>
+				<execution>
+					<id>jacoco-initialize</id>
+					<goals>
+						<goal>prepare-agent</goal>
+					</goals>
+				</execution>
+				<execution>
+					<id>jacoco-site</id>
+					<phase>package</phase>
+					<goals>
+						<goal>report</goal>
+					</goals>
+				</execution>
+			</executions>
+		</plugin>
+		<plugin>
+			<groupId>org.apache.maven.plugins</groupId>
+			<artifactId>maven-site-plugin</artifactId>
+			<version>${maven-site-plugin.version}</version>
+		</plugin>
+		<plugin>
+			<artifactId>maven-antrun-plugin</artifactId>
+			<version>${maven-antrun-plugin.version}</version>
+			<executions>
+				<execution>
+					<id>download-ui-artifacts</id>
+					<phase>generate-resources</phase>
+					<configuration>
+						<target>
+							<echo message="Download UI artifact from Nexus"/>
+							<get src="https://nexusrnds.quintiles.com/repository/CMP/import-tool/import-tool-ui-${ui.app.version}.zip"
+								 dest="${project.build.directory}/import-tool-ui.zip"
+								 verbose="false"
+								 usetimestamp="true"/>
+							<echo message="Unzip UI artifacts"/>
+							<unzip src="${project.build.directory}/import-tool-ui.zip"
+								   dest="src/main/resources/static"/>
+						</target>
+					</configuration>
+					<goals>
+						<goal>run</goal>
+					</goals>
+				</execution>
+				<execution>
+					<phase>prepare-package</phase>
+					<configuration>
+						<target>
+							<copy file="${project.basedir}/winsw/winsw.exe"
+								  tofile="${dist.dir}/bin/${project.artifactId}.exe"/>
+							<move file="${dist.dir}/bin/winsw.xml"
+								  tofile="${dist.dir}/bin/${project.artifactId}.xml"/>
+						</target>
+					</configuration>
+					<goals>
+						<goal>run</goal>
+					</goals>
+				</execution>
+			</executions>
+		</plugin>
+
+
+	</plugins>
+	</build>
+<repositories>
+<repository>
+	<id>iqvia-nexus-central</id>
+	<url>https://nexusrnds.quintiles.com/content/repositories/central/</url>
+</repository>
+<repository>
+	<id>iqvia-nexus-cmp</id>
+	<url>https://nexusrnds.quintiles.com/repository/CMP/</url>
+</repository>
+</repositories>
+
+</project>

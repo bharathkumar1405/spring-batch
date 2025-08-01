@@ -1,0 +1,22 @@
+{"properties": [
+  {
+    "name": "pool.size.job",
+    "type": "java.lang.Integer",
+    "description": "The Number of jobs that can run parallel"
+  },
+  {
+    "name": "pool.size.job.queue",
+    "type": "java.lang.Integer",
+    "description": "The number of Jobs that can be queued"
+  },
+  {
+    "name": "pool.size.worker",
+    "type": "java.lang.Integer",
+    "description": "The Number of workers that can run parallel"
+  },
+  {
+    "name": "file.partiton.file.type",
+    "type": "java.lang.String",
+    "description": "A description for 'file.partiton.file.type'"
+  }
+]}

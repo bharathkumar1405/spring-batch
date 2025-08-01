@@ -1,0 +1,28 @@
+<!--
+    EEL Content Wrapper
+    https://github.com/winsw/winsw
+
+    More options details can be found here
+    https://github.com/kohsuke/winsw/blob/master/examples/sample-allOptions.xml
+-->
+<service>
+    <id>@project.artifactId@</id>
+    <name>@project.description@</name>
+    <description>@project.name@</description>
+    <executable>%BASE%\..\@java.image.type@\bin\@project.artifactId@-java.exe</executable>
+    <arguments>-Xms512m -Xmx2054m -jar @project.build.finalName@.jar</arguments>
+    <logpath>..\logs</logpath>
+    <log mode="none"/>
+    <log mode="roll-by-size-time">
+        <sizeThreshold>10240</sizeThreshold>
+        <pattern>yyyyMMdd</pattern>
+        <autoRollAtTime>00:00:00</autoRollAtTime>
+    </log>
+    <stoptimeout>30 sec</stoptimeout>
+    <startmode>Automatic</startmode>
+    <!-- This might cause build deployment issues -->
+    <onfailure action="restart" delay="10 mins"/>
+    <serviceaccount>
+        <user>LocalSystem</user>
+    </serviceaccount>
+</service>

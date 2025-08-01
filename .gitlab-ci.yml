@@ -1,0 +1,256 @@
+image: eclipse-temurin:17-alpine
+
+variables:
+  MAVEN_CLI_OPTS: "-s .m2/settings.xml --batch-mode"
+  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
+  MAVEN_SSL_OPTS: "-Dmaven.wagon.http.ssl.insecure=true -Dmaven.wagon.http.ssl.ignore.validity.dates=true -Dmaven.wagon.http.ssl.allowall=true"
+  PROJECT_NAME: import-tool
+  PROJECT_ARTIFACT_ID: import-tool
+  JAVA_IMAGE_TYPE: jdk
+  JAVA_VERSION: 17
+
+stages:
+  - prepare
+  - compile
+  - test
+  - analysis
+  - package
+  - deploy
+  - regression
+
+cache:
+  paths:
+    - .m2/repository/
+    - target/
+
+before_script:
+  # Set execute permission for Maven Wrapper
+  - chmod +x mvnw
+
+.ssh-setup:
+  before_script:
+    - apk update && apk add tree
+    - 'which ssh-agent || ( apk update && apk add openssh )'
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add - > /dev/null
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    # For Docker builds disable host key checking. Be aware that by adding that
+    # you are suspect to man-in-the-middle attacks.
+    # WARNING: Use this only with the Docker executor, if you use it with shell
+    # you will overwrite your user's SSH config.
+    - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
+    # In order to properly check the server's host key, assuming you created the
+    # SSH_KNOWN_HOSTS variable previously, uncomment the following two lines instead.
+    # - '[[ -f /.dockerenv ]] && echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts'
+
+.ssh-deploy:
+  variables:
+    DEVOPS_PATH: "D:\\DevOps\\${PROJECT_NAME}"
+  script:
+    - |
+      ssh $DEVOPS_USER@$DEPLOY_HOST "powershell if (Test-Path -Path \"$DEVOPS_PATH\") { Remove-Item -Recurse -Force -Path $DEVOPS_PATH }"
+      ssh $DEVOPS_USER@$DEPLOY_HOST "powershell New-Item -ItemType Directory -Force -Path $DEVOPS_PATH"
+      scp scripts/Deploy.ps1 $DEVOPS_USER@$DEPLOY_HOST:$DEVOPS_PATH
+      scp ${PROJECT_ARTIFACT_ID}.zip $DEVOPS_USER@$DEPLOY_HOST:$DEVOPS_PATH
+      ssh $DEVOPS_USER@$DEPLOY_HOST "powershell cd $DEVOPS_PATH; .\Deploy.ps1 -Drive D -Path ${PROJECT_NAME} -Service ${PROJECT_ARTIFACT_ID} -Artifact ${PROJECT_ARTIFACT_ID}.zip -CopyJava -JavaImageType ${JAVA_IMAGE_TYPE} -JavaVersion ${JAVA_VERSION}"
+
+.package:
+  artifacts:
+    paths:
+      - ${PROJECT_ARTIFACT_ID}.zip
+      - dist/
+  script:
+    - ./mvnw $MAVEN_CLI_OPTS $MAVEN_SSL_OPTS clean package -Dci.build.id=$CI_BUILD_ID -DskipTests=true
+    - apk update && apk add zip
+    - cd dist
+    - zip -r ../${PROJECT_ARTIFACT_ID}.zip *
+    - cd ..
+
+compile:
+  stage: compile
+  script:
+    - printenv
+    - ./mvnw clean compile -Denv.name=Development
+
+test:
+  stage: test
+  needs: [ "compile" ]
+  script:
+    - ./mvnw clean test -Denv.name=Development
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - target/surefire-reports/TEST-*.xml
+        - target/failsafe-reports/TEST-*.xml
+
+blackduck-scan:
+  stage: analysis
+  needs: [ "test" ]
+  image: maven:3.8.6-jdk-11
+  script:
+    - apk upgrade --update-cache --available && apk add curl jq
+    - bash <(curl -s -L https://detect.synopsys.com/detect8.sh)
+      --blackduck.url=$BLACKDUCK_URL
+      --blackduck.api.token=$BLACKDUCK_TOKEN
+      --detect.npm.include.dev.dependencies=false
+      --detect.blackduck.signature.scanner.upload.source.mode=false
+      --detect.risk.report.pdf=true
+  allow_failure: true
+  artifacts:
+    paths:
+      - ./*.pdf
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "web"
+      when: manual
+    - if: $CI_PIPELINE_SOURCE == "push"
+      when: manual
+
+sonarqube-check:
+  stage: analysis
+  needs: [ "test" ]
+  script:
+    - apk upgrade --update-cache --available && apk add openssl curl jq
+    - openssl s_client -connect $SONAR_HOST:$SONAR_PORT | keytool -import -noprompt -alias sonarqube -keystore $JAVA_HOME/lib/security/cacerts -storepass changeit
+    - ./mvnw clean verify sonar:sonar -Dsonar.qualitygate.wait=true -Dsonar.host.url=$SONAR_URL -Dsonar.gitlab.project_id=$CI_PROJECT_ID -Dsonar.gitlab.commit_sha=$CI_COMMIT_SHA -Dsonar.gitlab.ref_name=$CI_COMMIT_REF_NAME -Dsonar.login=$SONAR_TOKEN -Dsonar.java.binaries=.
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "web"
+      when: manual
+    - if: $CI_PIPELINE_SOURCE == "push"
+      when: manual
+
+package:dev:
+  stage: package
+  needs: [ "test" ]
+  environment:
+    name: Development
+  extends:
+    - .package
+
+deploy:dev01:
+  stage: deploy
+  extends:
+    - .ssh-setup
+    - .ssh-deploy
+  environment: Development
+  needs: [ "package:dev" ]
+  dependencies:
+    - package:dev
+  variables:
+    DEPLOY_HOST: ""
+  when: manual
+
+deploy:dev02:
+  stage: deploy
+  extends:
+    - .ssh-setup
+    - .ssh-deploy
+  environment: Development
+  needs: [ "package:dev" ]
+  dependencies:
+   - package:dev
+  variables:
+    DEPLOY_HOST: ""
+  when: manual
+
+package:test:
+  stage: package
+  needs: [ "blackduck-scan","sonarqube-check" ]
+  environment:
+    name: Test
+  rules:
+    - if: '$CI_COMMIT_REF_PROTECTED == "true"'
+  extends:
+    - .package
+  when: manual
+
+deploy:test01:
+  stage: deploy
+  extends:
+    - .ssh-setup
+    - .ssh-deploy
+  environment: Test
+  needs: [ "package:test" ]
+  dependencies:
+    - package:test
+  rules:
+    - if: '$CI_COMMIT_REF_PROTECTED == "true"'
+  variables:
+    DEPLOY_HOST: ""
+  when: manual
+
+deploy:test02:
+  stage: deploy
+  extends:
+    - .ssh-setup
+    - .ssh-deploy
+  environment: Test
+  needs: [ "package:test" ]
+  dependencies:
+    - package:test
+  rules:
+    - if: '$CI_COMMIT_REF_PROTECTED == "true"'
+  variables:
+    DEPLOY_HOST: ""
+  when: manual
+
+regression:test:
+  stage: regression
+  needs:
+    - job: deploy:dev01
+  variables:
+    ENVIRONMENT: Test
+  trigger:
+    project: cmp/svt/elvis/ecm_gateway
+    branch: main
+    strategy: depend
+
+package:prod:
+  stage: package
+  needs: [ "blackduck-scan","sonarqube-check" ]
+  environment:
+    name: Production
+  rules:
+    - if: '$CI_COMMIT_REF_PROTECTED == "true"'
+  extends:
+    - .package
+  when: manual
+
+deploy:prod01:
+  stage: deploy
+  extends:
+    - .ssh-setup
+    - .ssh-deploy
+  environment: Production
+  needs: [ "package:prod" ]
+  dependencies:
+    - package:prod
+  rules:
+    - if: '$CI_COMMIT_REF_PROTECTED == "true"'
+  variables:
+    DEPLOY_HOST: ""
+  when: manual
+
+deploy:prod02:
+  stage: deploy
+  extends:
+    - .ssh-setup
+    - .ssh-deploy
+  environment: Production
+  needs: [ "package:prod" ]
+  dependencies:
+    - package:prod
+  rules:
+    - if: '$CI_COMMIT_REF_PROTECTED == "true"'
+  variables:
+    DEPLOY_HOST: ""
+  when: manual
+
+include:
+  - template: Security/Secret-Detection.gitlab-ci.yml

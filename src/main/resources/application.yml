@@ -1,0 +1,75 @@
+#Application properties
+#spring.profiles.active=local
+server:
+  port: 8580
+  servlet:
+    context-path: /
+
+
+spring:
+  application:
+    name: "@project.name@"
+  batch:
+    jdbc:
+      initialize-schema: NEVER
+      table-prefix: IT_BATCH_
+    job:
+      enabled: false
+  jpa:
+    open-in-view: false
+  datasource:
+    url: "jdbc:oracle:thin:@
+    username: ""
+    password: ""
+    driver-class-name: oracle.jdbc.OracleDriver
+
+batch:
+  cron: 0 0/3 * * * *
+  config:
+    partition-size: 2  # number of files in a single thread
+    chunk-size: 2   # files that gets processed at once in a partition (if same all processed once)
+    retry-limit: 2 # retry if failed
+    ignored-filenames:
+      - .exe
+
+partition:
+  file:
+    type: .csv
+
+pool:
+  size:
+    job: 10   # number of jobs that can process parallel
+    job.queue: 5 # number of jobs that can be queued
+    worker: 10  # number of workers that can run for partitions parallel
+
+springdoc:
+  api-docs:
+    path: /api-docs
+
+headers:
+  header-name:
+    ELVIS: OTCSTicket
+
+jasypt:
+  encryptor:
+    password: "@jasypt.encryptor.password@"
+
+
+csv:
+  fixed-headers:
+    source-path:
+      - source
+      - path
+      - source Path
+      - sourcePath
+      - absolute Path
+      - absolutePath
+    filename:
+      - fileName
+      - file name
+      - name
+    document-title:
+      - document title
+      - documentTitle
+    version:
+      - version

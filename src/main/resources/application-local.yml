@@ -1,0 +1,31 @@
+server:
+  port: 9089
+spring:
+  batch:
+    jdbc:
+      initialize-schema: ALWAYS
+      table-prefix: IT_BATCH_
+#  datasource:
+#    url: jdbc:h2:file:~/Documents/h2/test
+#    driverClassName: org.h2.Driver
+#    username: sa
+#    password: sa
+  datasource:
+    url: jdbc:oracle:thin:
+    username: 
+    password: 
+    driver-class-name: oracle.jdbc.OracleDriver
+logging:
+  level:
+    feign: INFO
+    com:
+      elvis: DEBUG
+      springframework:
+        web: DEBUG
+
+#batch:
+#  cron: "-"
+
+jasypt:
+  encryptor:
+    password: 12345678

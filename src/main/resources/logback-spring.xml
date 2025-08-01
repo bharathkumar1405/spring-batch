@@ -1,0 +1,44 @@
+<configuration>
+	<property name="logPath"
+		value="../logs" />
+	<property name="logFileName"
+		value="${logPath}/elvis-import-tool.log" />
+	<property name="logFilePattern"
+		value="${logPath}/elvis-import-tool-%d{yyyy-MM-dd}-%i.log" />
+
+	<!-- Console Appender -->
+	<appender name="Console"
+		class="ch.qos.logback.core.ConsoleAppender">
+		<encoder>
+			<pattern>%date %green(%level) %yellow([%thread]) %cyan(%logger{10}:%line) %msg%n</pattern>
+		</encoder>
+	</appender>
+
+	<!-- Rolling File Appender -->
+	<appender name="RollingFile"
+		class="ch.qos.logback.core.rolling.RollingFileAppender">
+		<file>${logFileName}</file>
+		<fileNamePattern>${logFilePattern}</fileNamePattern>
+		<encoder>
+			<pattern>%d [%t] %-5p %c - %m%n</pattern>
+		</encoder>
+		<rollingPolicy
+			class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+			<fileNamePattern>${logFilePattern}</fileNamePattern>
+			<timeBasedFileNamingAndTriggeringPolicy
+				class="ch.qos.logback.core.rolling.SizeAndTimeBasedFNATP">
+				<maxFileSize>100MB</maxFileSize>
+			</timeBasedFileNamingAndTriggeringPolicy>
+			<maxHistory>40</maxHistory>
+			<totalSizeCap>4GB</totalSizeCap>
+		</rollingPolicy>
+	</appender>
+
+	<!-- Loggers -->
+	<logger name="com.elvis" level="INFO" />
+
+	<root level="INFO">
+		<appender-ref ref="Console" />
+		<appender-ref ref="RollingFile" />
+	</root>
+</configuration>
